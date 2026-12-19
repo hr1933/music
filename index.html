@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Music</title>
+<style>
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #111;
+  color: #eee;
+}
+h1 {
+  font-size: 20px;
+  margin-bottom: 16px;
+}
+#list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.item {
+  padding: 10px 12px;
+  border: 1px solid #333;
+  border-radius: 6px;
+  cursor: pointer;
+  background: #1a1a1a;
+}
+.item:hover {
+  background: #222;
+}
+audio {
+  width: 100%;
+  margin-top: 16px;
+}
+#empty {
+  color: #888;
+}
+</style>
+</head>
+<body>
+<h1>Music</h1>
+<div id="list"></div>
+<div id="empty" hidden>暂无音频</div>
+<audio id="player" controls></audio>
+<script>
+const list = document.getElementById('list');
+const empty = document.getElementById('empty');
+const player = document.getElementById('player');
+
+fetch('./playlist.json')
+  .then(res => {
+    if (!res.ok) throw new Error('no playlist');
+    return res.json();
+  })
+  .then(songs => {
+    if (!songs.length) {
+      empty.hidden = false;
+      return;
+    }
+    songs.forEach(song => {
+      const item = document.createElement('div');
+      item.className = 'item';
+      item.textContent = song.title;
+      item.addEventListener('click', () => {
+        player.src = song.src;
+        player.play();
+      });
+      list.appendChild(item);
+    });
+  })
+  .catch(() => {
+    empty.hidden = false;
+  });
+</script>
+</body>
+</html>
