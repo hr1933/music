@@ -224,7 +224,7 @@ const ICONS = {
 
 const TITLES = {
   0: '单次播放',
-  1: '循环播放',
+  1: '单曲循环',
   2: '随机播放'
 };
 
@@ -251,6 +251,13 @@ function getActiveList() {
 function playNext() {
   const active = getActiveList();
   if (!active.length) return;
+  if (playMode === 1) {
+    if (currentSong) {
+      player.currentTime = 0;
+      player.play();
+    }
+    return;
+  }
   if (playMode === 2) {
     if (active.length === 1) {
       playSong(active[0]);
@@ -261,12 +268,6 @@ function playNext() {
     while (nextIdx === idx) {
       nextIdx = Math.floor(Math.random() * active.length);
     }
-    playSong(active[nextIdx]);
-    return;
-  }
-  if (playMode === 1) {
-    let idx = active.indexOf(currentSong);
-    let nextIdx = (idx + 1) % active.length;
     playSong(active[nextIdx]);
   }
 }
