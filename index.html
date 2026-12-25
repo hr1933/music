@@ -5,9 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Music</title>
 <style>
+[hidden] {
+  display: none !important;
+}
+* {
+  box-sizing: border-box;
+}
+html, body {
+  min-height: 100%;
+}
 body {
   margin: 0;
   padding: 24px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   font-family: system-ui, sans-serif;
   background: #111;
   color: #eee;
@@ -15,6 +28,59 @@ body {
 h1 {
   font-size: 20px;
   margin-bottom: 16px;
+}
+#notice-wrap {
+  overflow: hidden;
+  white-space: nowrap;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #1a1a1a;
+  margin-bottom: 12px;
+  padding: 8px 0;
+}
+#notice {
+  display: inline-block;
+  padding-left: 100%;
+  animation: notice-scroll 20s linear infinite;
+}
+@keyframes notice-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+#search-box {
+  display: flex;
+  align-items: center;
+  border: 1px solid #333;
+  border-radius: 6px;
+  background: #1a1a1a;
+  margin-bottom: 12px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+#search-icon {
+  padding: 0 10px;
+  border-right: 1px solid #333;
+  color: #eee;
+  font-size: 18px;
+  line-height: 38px;
+  user-select: none;
+}
+#search-input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #eee;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+#search-input::placeholder {
+  color: #777;
 }
 #list {
   display: flex;
@@ -27,53 +93,330 @@ h1 {
   border-radius: 6px;
   cursor: pointer;
   background: #1a1a1a;
+  color: #eee;
 }
 .item:hover {
   background: #222;
 }
-audio {
-  width: 100%;
-  margin-top: 16px;
+.item.active {
+  border-color: #eee;
 }
 #empty {
   color: #888;
+}
+#pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+#pager button {
+  background: #1a1a1a;
+  color: #eee;
+  border: 1px solid #333;
+  border-radius: 6px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+#pager button:hover {
+  background: #222;
+}
+#player-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+audio {
+  flex: 1;
+  min-width: 0;
+  filter: grayscale(1);
+}
+#mode-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: #1a1a1a;
+  color: #eee;
+  border: 1px solid #333;
+  border-radius: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+#mode-btn:hover {
+  background: #222;
+}
+#mode-btn svg {
+  width: 18px;
+  height: 18px;
+}
+footer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid #333;
+  color: #888;
+  font-size: 12px;
+  text-align: center;
+}
+footer a {
+  color: #eee;
+  text-decoration: none;
 }
 </style>
 </head>
 <body>
 <h1>Music</h1>
+<div id="notice-wrap" hidden><div id="notice"></div></div>
+<div id="search-box">
+  <span id="search-icon">⌕</span>
+  <input id="search-input" type="text" readonly inputmode="none" placeholder="双击开始搜索">
+</div>
 <div id="list"></div>
 <div id="empty" hidden>暂无音频</div>
-<audio id="player" controls></audio>
+<div id="pager" hidden>
+  <button id="prev" type="button">＜</button>
+  <span id="page-info">1/1</span>
+  <button id="next" type="button">＞</button>
+</div>
+<div id="player-bar">
+  <audio id="player" controls></audio>
+  <button id="mode-btn" type="button"></button>
+</div>
+<footer>
+  <span>© 2026 1933保留所有权利</span>
+  <a href="https://hr1933.github.io/About-us" target="_blank" rel="noopener">More</a>
+</footer>
 <script>
 const list = document.getElementById('list');
 const empty = document.getElementById('empty');
 const player = document.getElementById('player');
+const noticeWrap = document.getElementById('notice-wrap');
+const notice = document.getElementById('notice');
+const searchBox = document.getElementById('search-box');
+const searchInput = document.getElementById('search-input');
+const pager = document.getElementById('pager');
+const prevBtn = document.getElementById('prev');
+const nextBtn = document.getElementById('next');
+const pageInfo = document.getElementById('page-info');
+const modeBtn = document.getElementById('mode-btn');
+
+const PAGE_SIZE = 5;
+let songs = [];
+let filtered = [];
+let page = 1;
+let locked = true;
+let currentSong = null;
+let playMode = 0;
+
+const ICONS = {
+  0: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><polyline points="4 17 4 12 9 12"/><text x="10.2" y="15" font-size="8" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="bold">1</text></svg>',
+  1: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>',
+  2: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>'
+};
+
+const TITLES = {
+  0: '单次播放',
+  1: '循环播放',
+  2: '随机播放'
+};
+
+function updateModeBtn() {
+  modeBtn.innerHTML = ICONS[playMode];
+  modeBtn.title = TITLES[playMode];
+  modeBtn.setAttribute('aria-label', TITLES[playMode]);
+}
+
+function playSong(song) {
+  currentSong = song;
+  player.src = song.src;
+  player.play();
+  const items = list.querySelectorAll('.item');
+  items.forEach(el => {
+    el.classList.toggle('active', el.textContent === song.title);
+  });
+}
+
+function getActiveList() {
+  return filtered.length ? filtered : songs;
+}
+
+function playNext() {
+  const active = getActiveList();
+  if (!active.length) return;
+  if (playMode === 2) {
+    if (active.length === 1) {
+      playSong(active[0]);
+      return;
+    }
+    let idx = active.indexOf(currentSong);
+    let nextIdx = idx;
+    while (nextIdx === idx) {
+      nextIdx = Math.floor(Math.random() * active.length);
+    }
+    playSong(active[nextIdx]);
+    return;
+  }
+  if (playMode === 1) {
+    let idx = active.indexOf(currentSong);
+    let nextIdx = (idx + 1) % active.length;
+    playSong(active[nextIdx]);
+  }
+}
+
+function renderList() {
+  list.innerHTML = '';
+  if (songs.length === 0) {
+    empty.textContent = '暂无音频';
+    empty.hidden = false;
+    pager.hidden = true;
+    return;
+  }
+  if (filtered.length === 0) {
+    empty.textContent = '暂无结果';
+    empty.hidden = false;
+    pager.hidden = true;
+    return;
+  }
+  empty.hidden = true;
+  const total = Math.ceil(filtered.length / PAGE_SIZE);
+  if (page > total) page = 1;
+  if (page < 1) page = total;
+  pageInfo.textContent = page + '/' + total;
+  pager.hidden = false;
+  const start = (page - 1) * PAGE_SIZE;
+  const slice = filtered.slice(start, start + PAGE_SIZE);
+  slice.forEach(song => {
+    const item = document.createElement('div');
+    item.className = 'item';
+    if (currentSong && currentSong.src === song.src) {
+      item.classList.add('active');
+    }
+    item.textContent = song.title;
+    item.addEventListener('click', () => {
+      playSong(song);
+    });
+    list.appendChild(item);
+  });
+}
+
+function applyFilter() {
+  const raw = searchInput.value.trim();
+  if (!raw) {
+    filtered = songs.slice();
+  } else {
+    const q = raw.toLowerCase().replace(/\s+/g, '');
+    filtered = songs.filter(song => {
+      const title = song.title.toLowerCase().replace(/\s+/g, '');
+      if (!q) return true;
+      const map = new Map();
+      for (const ch of title) {
+        map.set(ch, (map.get(ch) || 0) + 1);
+      }
+      let common = 0;
+      for (const ch of q) {
+        const c = map.get(ch) || 0;
+        if (c > 0) {
+          common++;
+          map.set(ch, c - 1);
+        }
+      }
+      return common / q.length >= 0.3;
+    });
+  }
+  page = 1;
+  renderList();
+}
+
+function unlock() {
+  if (!locked) return;
+  locked = false;
+  searchInput.removeAttribute('readonly');
+  searchInput.removeAttribute('inputmode');
+  searchInput.placeholder = '搜索歌名';
+  searchInput.focus();
+}
+
+function lock() {
+  locked = true;
+  searchInput.setAttribute('readonly', '');
+  searchInput.setAttribute('inputmode', 'none');
+  searchInput.placeholder = '双击开始搜索';
+}
+
+let lastTap = 0;
+searchBox.addEventListener('click', () => {
+  const now = Date.now();
+  if (now - lastTap < 300) {
+    unlock();
+  }
+  lastTap = now;
+});
+searchBox.addEventListener('dblclick', unlock);
+searchInput.addEventListener('input', applyFilter);
+searchInput.addEventListener('blur', lock);
+
+prevBtn.addEventListener('click', () => {
+  const total = Math.ceil(filtered.length / PAGE_SIZE);
+  if (total <= 1) return;
+  page = (page - 2 + total) % total + 1;
+  renderList();
+});
+
+nextBtn.addEventListener('click', () => {
+  const total = Math.ceil(filtered.length / PAGE_SIZE);
+  if (total <= 1) return;
+  page = page % total + 1;
+  renderList();
+});
+
+modeBtn.addEventListener('click', () => {
+  playMode = (playMode + 1) % 3;
+  updateModeBtn();
+});
+
+player.addEventListener('ended', playNext);
 
 fetch('./playlist.json')
   .then(res => {
     if (!res.ok) throw new Error('no playlist');
     return res.json();
   })
-  .then(songs => {
-    if (!songs.length) {
-      empty.hidden = false;
-      return;
-    }
-    songs.forEach(song => {
-      const item = document.createElement('div');
-      item.className = 'item';
-      item.textContent = song.title;
-      item.addEventListener('click', () => {
-        player.src = song.src;
-        player.play();
-      });
-      list.appendChild(item);
-    });
+  .then(data => {
+    songs = data;
+    filtered = data;
+    renderList();
   })
   .catch(() => {
-    empty.hidden = false;
+    songs = [];
+    filtered = [];
+    renderList();
   });
+
+fetch('./gg')
+  .then(res => res.ok ? res.text() : '')
+  .then(text => {
+    const line = text.replace(/\s+/g, ' ').trim();
+    if (!line) {
+      noticeWrap.hidden = true;
+      return;
+    }
+    notice.textContent = line;
+    notice.style.animationDuration = Math.max(10, line.length * 0.4) + 's';
+    noticeWrap.hidden = false;
+  })
+  .catch(() => {
+    noticeWrap.hidden = true;
+  });
+
+updateModeBtn();
 </script>
 </body>
 </html>
