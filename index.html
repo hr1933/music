@@ -191,7 +191,7 @@ footer a {
   <button id="mode-btn" type="button"></button>
 </div>
 <footer>
-  <span>© 2026 1933保留所有权利</span>
+  <span>© <span id="year"></span> 1933保留所有权利</span>
   <a href="https://hr1933.github.io/About-us" target="_blank" rel="noopener">More</a>
 </footer>
 <script>
@@ -215,6 +215,8 @@ let page = 1;
 let locked = true;
 let currentSong = null;
 let playMode = 0;
+
+document.getElementById('year').textContent = new Date().getFullYear();
 
 const ICONS = {
   0: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 1 2.3 5.6"/><polyline points="4 17 4 12 9 12"/><text x="10.2" y="15" font-size="8" fill="currentColor" stroke="none" font-family="sans-serif" font-weight="bold">1</text></svg>',
